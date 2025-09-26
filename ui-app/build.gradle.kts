@@ -26,6 +26,8 @@ dependencies {
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.springframework:spring-webflux")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    implementation("me.paulschwarz:spring-dotenv:4.0.0")
+
 }
 
 java {

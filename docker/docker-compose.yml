@@ -4,7 +4,7 @@ services:
     container_name: docy-db
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_PASSWORD: postgres
       POSTGRES_DB: docy
     ports: ["5432:5432"]
     healthcheck:

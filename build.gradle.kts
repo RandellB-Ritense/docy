@@ -13,3 +13,10 @@ allprojects {
         mavenCentral()
     }
 }
+
+tasks.register("runAll") {
+    dependsOn(
+        ":agent-core:bootRun",
+        ":ui-app:bootRun",
+    )
+}

@@ -1,0 +1,18 @@
+spring:
+  application.name: ingest-worker
+  datasource:
+    url: jdbc:postgresql://localhost:5432/docy
+    username: postgres
+    password: postgres
+  ai:
+    model:
+      embedding: mistral
+    mistralai:
+      api-key: ${MISTRALAI_API_KEY}
+      embedding:
+        options:
+          model: mistral-embed
+logging:
+  level:
+    root: info
+    com.example.ingest: info
