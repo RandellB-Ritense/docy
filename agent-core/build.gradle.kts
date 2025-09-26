@@ -3,7 +3,9 @@ plugins {
     kotlin("plugin.spring") version "1.9.25"
     id("org.springframework.boot") version "3.5.6"
     id("io.spring.dependency-management") version "1.1.7"
+    id("org.flywaydb.flyway") version "10.17.0"
 }
+val springAiVersion by extra("1.0.2")
 
 group = "com.ritense.docy"
 version = "0.0.1-SNAPSHOT"
@@ -23,7 +25,14 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-validation")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
+
+
+    implementation("org.flywaydb:flyway-core:10.17.0")
+    implementation("org.postgresql:postgresql:42.7.3")
+    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.17.1")
+
+    implementation("me.paulschwarz:spring-dotenv:4.0.0")
+    implementation("org.springframework.ai:spring-ai-starter-model-mistral-ai")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
@@ -35,6 +44,11 @@ java {
 kotlin {
     compilerOptions {
         freeCompilerArgs.addAll("-Xjsr305=strict")
+    }
+}
+dependencyManagement {
+    imports {
+        mavenBom("org.springframework.ai:spring-ai-bom:$springAiVersion")
     }
 }
 

@@ -1,0 +1,24 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/docy
+    username: postgress
+    password: ${POSTGRESS_PASSWORD}
+  flyway:
+    enabled: true
+    schemas: [app, rag]
+    locations: [classpath:db/migration]
+
+  ai:
+    model:
+      chat: mistral
+    mistralai:
+      api-key: ${MISTRALAI_API_KEY}
+      chat:
+        options:
+          model: mistral-large-latest
+          temperature: 0.3
+management:
+  endpoints.web.exposure.include: "health,info,metrics"
