@@ -1,0 +1,45 @@
+<!-- ui-app/src/main/resources/templates/fragments/answer.html -->
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"><body>
+<div th:fragment="answer">
+    <!-- If Agent Core call failed -->
+    <div th:if="${response['error'] != null}">
+        <strong>Error:</strong>
+        <span th:text="${response['error']}">Unknown error</span>
+    </div>
+
+    <!-- Normal success path -->
+    <div th:if="${response['error'] == null}">
+        <h3>Plan</h3>
+        <ul>
+            <li th:each="p : ${response['plan']}" th:text="${p}">step</li>
+        </ul>
+
+        <h3>Answer</h3>
+        <pre><code th:text="${response['answer']}">No answer</code></pre>
+
+        <div th:if="${response['citations'] != null and #lists.size(response['citations']) > 0}">
+            <h3>Citations</h3>
+            <ul>
+                <li th:each="c : ${response['citations']}">
+                    <code th:text="${c['projectId']}"></code> /
+                    <code th:text="${c['repo']}"></code> /
+                    <code th:text="${c['version']}"></code> —
+                    <code th:text="${c['path']}"></code> :
+                    <code th:text="${c['lines']}"></code>
+                </li>
+            </ul>
+        </div>
+
+        <div th:if="${response['patches'] != null and #lists.size(response['patches']) > 0}">
+            <h3>Patch</h3>
+            <pre th:each="p : ${response['patches']}"><code th:text="${p['diff']}"></code></pre>
+        </div>
+
+        <div th:if="${response['verify'] != null and #lists.size(response['verify']) > 0}">
+            <h3>Verify</h3>
+            <ul><li th:each="v : ${response['verify']}" th:text="${v}"></li></ul>
+        </div>
+    </div>
+</div>
+</body></html>

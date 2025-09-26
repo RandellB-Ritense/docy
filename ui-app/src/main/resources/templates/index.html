@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"/>
+    <title>Implementation docy</title>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <style>
+        body{font-family: system-ui, sans-serif; margin:2rem;}
+        .box{border:1px solid #ddd;border-radius:12px;padding:1rem;margin-bottom:1rem;}
+        .btn{padding:.6rem 1rem;border-radius:8px;border:1px solid #ccc;background:#f8f8f8;cursor:pointer;}
+        textarea{width:100%;min-height:120px;}
+        pre{background:#f6f8fa;padding:1rem;border-radius:8px;overflow:auto;}
+        .muted{color:#666;font-size:.9rem}
+    </style>
+</head>
+<body>
+<h1>Implementation Engineer docy</h1>
+
+<form class="box" hx-post="/ask" hx-target="#answer" hx-swap="innerHTML">
+    <label>Project</label>
+    <select name="projectId">
+        <th:block th:each="p : ${projects}">
+            <option th:value="${p}" th:text="${p}">orders-app</option>
+        </th:block>
+    </select>
+
+    <div style="margin-top:.5rem;">
+        <label class="muted">Question</label>
+        <textarea name="question" placeholder="How do I extend feature X?"></textarea>
+    </div>
+
+    <div style="margin-top:1rem;">
+        <button class="btn" type="submit">Ask</button>
+    </div>
+    <p class="muted">Non-streaming for now. SSE later.</p>
+</form>
+
+<div id="answer" class="box">
+    <p class="muted">Your answer will appear here.</p>
+</div>
+</body>
+</html>
