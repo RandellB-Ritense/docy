@@ -5,6 +5,10 @@ plugins {
     id("io.spring.dependency-management") version "1.1.7"
     id("org.flywaydb.flyway") version "10.17.0"
 }
+
+configurations {
+    create("flywayMigration")
+}
 val springAiVersion by extra("1.0.2")
 
 group = "com.ritense.docy"
@@ -23,11 +27,13 @@ repositories {
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.springframework.boot:spring-boot-starter-webflux")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-validation")
 
 
     implementation("org.flywaydb:flyway-core:10.17.0")
+    implementation("org.flywaydb:flyway-database-postgresql:10.17.0")
     implementation("org.postgresql:postgresql:42.7.3")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.17.1")
 
@@ -35,6 +41,9 @@ dependencies {
     implementation("org.springframework.ai:spring-ai-starter-model-mistral-ai")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+
+    "flywayMigration"("org.postgresql:postgresql:42.7.3")
+    "flywayMigration"("org.flywaydb:flyway-database-postgresql:10.17.0")
 }
 
 java {
@@ -54,4 +63,14 @@ dependencyManagement {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+flyway {
+    url = System.getenv("SPRING_DATASOURCE_URL") ?: "jdbc:postgresql://localhost:5432/docy"
+    user = "postgres"
+    password = System.getenv("POSTGRES_PASSWORD") ?: "postgres"
+    driver = "org.postgresql.Driver"
+    schemas = arrayOf("app", "rag")
+    locations = arrayOf("classpath:db/migration")
+    configurations = arrayOf("flywayMigration")
 }

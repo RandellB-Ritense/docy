@@ -43,3 +43,8 @@ data class Meta(
 data class RetrievalMeta(val hits: Int, val used: Int, val latencyMs: Int)
 data class ModelsMeta(val gen: String, val embed: String)
 data class VersionsMeta(val impl: String?, val core: String?)
+
+data class StreamEvent(
+    val type: String, // "start", "token", "done", "error"
+    val data: Map<String, Any>
+)

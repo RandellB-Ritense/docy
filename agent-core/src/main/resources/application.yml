@@ -4,8 +4,8 @@ server:
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/docy
-    username: postgress
-    password: ${POSTGRESS_PASSWORD}
+    username: postgres
+    password: ${POSTGRES_PASSWORD}
   flyway:
     enabled: true
     schemas: [app, rag]
