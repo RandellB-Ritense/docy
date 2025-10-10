@@ -26,43 +26,64 @@ class IngestService(
 
     private val logger = LoggerFactory.getLogger(IngestService::class.java)
 
+    // tune these to your liking
+    private val logEveryFiles = 5          // INFO every 5 files
+    private val logEveryChunks = 50        // INFO every 50 chunks
+    private val debugEachChunk = false     // flip to true when deep-debugging
+
     fun ingest(config: IngestConfig) {
-        val startTime = System.currentTimeMillis()
+        val t0 = System.currentTimeMillis()
         val workingDir = config.dir ?: throw IllegalArgumentException("Directory must be provided")
 
-        logger.info("Ingest start: project=${config.project} repoKind=${config.repoKind} version=${config.version} dir=$workingDir")
+        logger.info("INGEST ▶ start project={} repoKind={} version={} dir={}",
+            config.project, config.repoKind, config.version, workingDir)
 
-        // Ensure registry entries exist
         val ids = registryDao.ensureProjectRepoVersion(config.project, config.repoKind, config.version)
-
-        // Start ingest run
         val runId = ingestRunDao.start(ids.projectId, ids.repoId, ids.versionId, "CLI ingest")
 
         try {
-            // Delete existing snippets for this version
+            // Phase: cleanup
+            val tCleanup0 = System.currentTimeMillis()
             val deletedCount = snippetDao.deleteBy(ids.projectId, ids.repoId, ids.versionId)
-            logger.info("Deleted $deletedCount existing snippets")
+            logger.info("CLEANUP ✓ removed {} existing snippets ({} ms)",
+                deletedCount, System.currentTimeMillis() - tCleanup0)
 
-            // Scan files
+            // Phase: scan
+            val tScan0 = System.currentTimeMillis()
             val files = scanFiles(workingDir, config.include, config.exts)
-            logger.info("Found ${files.size} files to index")
+            logger.info("SCAN ✓ found {} files in {} ms (include={}, exts={})",
+                files.size, System.currentTimeMillis() - tScan0, config.include, config.exts)
 
             var totalChunks = 0
             var totalEmbedded = 0
 
-            // Process each file
-            files.forEach { file ->
+            // Phase: per-file processing
+            files.forEachIndexed { idx, file ->
+                val i = idx + 1
+                val fileStart = System.currentTimeMillis()
+
+                val relativePath = try { file.relativeTo(workingDir).toString() } catch (_: Exception) { file.toString() }
+                if (i == 1 || i % logEveryFiles == 0 || i == files.size) {
+                    logger.info("FILE ▶ [{}/{}] {}", i, files.size, relativePath)
+                } else {
+                    logger.debug("FILE ▶ [{}/{}] {}", i, files.size, relativePath)
+                }
+
                 try {
-                    val relativePath = file.relativeTo(workingDir).toString()
                     val content = file.readText()
                     val lang = file.extension
 
-                    // Simple chunking
+                    // chunk
+                    val tChunk0 = System.currentTimeMillis()
                     val chunks = chunkContent(content, config.maxLines, config.overlap)
+                    val chunkDur = System.currentTimeMillis() - tChunk0
                     totalChunks += chunks.size
+                    logger.debug("CHUNK ✓ {} chunks in {} ms ({})", chunks.size, chunkDur, relativePath)
 
-                    // Embed and store each chunk
-                    chunks.forEachIndexed { index, chunk ->
+                    // embed + insert
+                    var embeddedThisFile = 0
+                    val tEmbed0 = System.currentTimeMillis()
+                    chunks.forEachIndexed { cidx, chunk ->
                         val embedding = embedder.embed(chunk)
                         snippetDao.insertSnippet(
                             projectId = ids.projectId,
@@ -75,35 +96,42 @@ class IngestService(
                             symbol = null,
                             signature = null,
                             visibility = null,
-                            lineStart = index * (config.maxLines - config.overlap),
-                            lineEnd = index * (config.maxLines - config.overlap) + chunk.lines().size,
+                            lineStart = cidx * (config.maxLines - config.overlap),
+                            lineEnd = cidx * (config.maxLines - config.overlap) + chunk.lines().size,
                             doc = null,
                             code = chunk,
                             imports = emptyList(),
                             metadata = "{}",
                             embedding = embedding
                         )
+                        embeddedThisFile++
                         totalEmbedded++
-                    }
 
-                    logger.debug("Indexed $relativePath: ${chunks.size} chunks")
+                        if (debugEachChunk) {
+                            logger.debug("EMBED ▷ {}/{} chunk for {}", cidx + 1, chunks.size, relativePath)
+                        } else if ((totalEmbedded % logEveryChunks) == 0) {
+                            logger.info("EMBED ✓ totalEmbedded={}", totalEmbedded)
+                        }
+                    }
+                    val embedDur = System.currentTimeMillis() - tEmbed0
+
+                    val fileDur = System.currentTimeMillis() - fileStart
+                    logger.debug("FILE ✓ [{}] chunks={} embedded={} time={} ms (chunk={} ms, embed={} ms)",
+                        relativePath, chunks.size, embeddedThisFile, fileDur, chunkDur, embedDur)
+
                 } catch (e: Exception) {
-                    logger.error("Failed to process file $file", e)
+                    logger.error("FILE ✗ [{}] failed: {}", relativePath, e.message, e)
                 }
             }
 
-            // Build cross-repo bridges if core repository is specified
+            // Phase: bridges
             var bridgeCount = 0
             if (config.buildBridges && config.coreDir != null) {
-                logger.info("Building cross-repo bridges...")
-
-                // Get or create core repo/version entries
+                val tBridge0 = System.currentTimeMillis()
+                logger.info("BRIDGE ▶ building cross-repo bridges…")
                 val coreIds = registryDao.ensureProjectRepoVersion(
-                    config.project,
-                    "core",
-                    config.coreVersion ?: "core@latest"
+                    config.project, "core", config.coreVersion ?: "core@latest"
                 )
-
                 bridgeCount = bridgeBuilder.buildBridges(
                     projectId = ids.projectId,
                     implRepoId = ids.repoId,
@@ -113,35 +141,49 @@ class IngestService(
                     implRepoPath = workingDir,
                     coreRepoPath = config.coreDir
                 )
-
-                logger.info("Built $bridgeCount cross-repo bridges")
+                logger.info("BRIDGE ✓ built {} in {} ms",
+                    bridgeCount, System.currentTimeMillis() - tBridge0)
             }
 
-            // Update stats and mark run as successful
+            // stats + finish
             ingestRunDao.updateStats(runId, files.size, totalChunks, totalEmbedded)
             ingestRunDao.finish(runId, true)
 
-            val duration = System.currentTimeMillis() - startTime
-            logger.info("Ingest done: files=${files.size}, chunks=$totalChunks, embedded=$totalEmbedded, bridges=$bridgeCount, time=${duration} ms")
+            logger.info(
+                "INGEST ✓ done files={} chunks={} embedded={} bridges={} time={} ms",
+                files.size, totalChunks, totalEmbedded, bridgeCount, System.currentTimeMillis() - t0
+            )
 
         } catch (e: Exception) {
             ingestRunDao.finish(runId, false)
+            logger.error("INGEST ✗ failed: {}", e.message, e)
             throw e
         }
     }
 
     private fun scanFiles(baseDir: Path, includeDirs: List<String>, extensions: List<String>): List<Path> {
+        val wanted = extensions.map { it.lowercase() }.toSet()
         val files = mutableListOf<Path>()
 
-        includeDirs.forEach { includeDir ->
-            val searchDir = baseDir.resolve(includeDir)
-            if (Files.exists(searchDir) && Files.isDirectory(searchDir)) {
-                Files.walk(searchDir)
-                    .asSequence()
-                    .filter { it.isRegularFile() }
-                    .filter { extensions.contains(it.extension) }
-                    .forEach { files.add(it) }
+        includeDirs.ifEmpty { listOf(".") }.forEach { includeDir ->
+            val searchDir = if (includeDir == "." || includeDir.isBlank()) baseDir else baseDir.resolve(includeDir)
+            if (!Files.exists(searchDir)) {
+                logger.info("SCAN ▶ skip (missing): {}", searchDir)
+                return@forEach
             }
+            if (!Files.isDirectory(searchDir)) {
+                logger.info("SCAN ▶ skip (not a dir): {}", searchDir)
+                return@forEach
+            }
+
+            val before = files.size
+            Files.walk(searchDir).asSequence()
+                .filter { it.isRegularFile() }
+                .filter { wanted.contains(it.extension.lowercase()) }
+                .forEach { files.add(it) }
+
+            logger.info("SCAN ▶ {} -> +{} matches (exts={})",
+                searchDir, files.size - before, wanted)
         }
 
         return files
