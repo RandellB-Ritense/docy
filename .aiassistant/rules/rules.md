@@ -47,13 +47,15 @@ Indexes local repositories into the vector database for later retrieval.
 |--------|----------|
 | `IngestWorkerApplication` | Boot entrypoint |
 | `IngestRunner` | CLI argument parser, orchestrates Git cloning or local directory usage |
-| `IngestService` | Coordinates scanning, embedding, DB inserts |
+| `IngestService` | Coordinates scanning, embedding, DB inserts, and bridge building |
 | `GitCloner` | Clones Git repositories to temporary directories |
+| `BridgeBuilder` | Analyzes cross-repo symbol relations between implementation and core repositories |
 | `FileScanner` / `SimpleChunker` | File traversal and chunk splitting (integrated in IngestService) |
 | `Embedder` | Calls Mistral embeddings via Spring AI |
 | `RegistryDao` | Ensures `workspace` / `project` / `repo` / `version` rows exist |
 | `SnippetDao` | Inserts rows into `rag.snippet` |
 | `IngestRunDao` | Tracks ingestion runs for progress logs |
+| `BridgeDao` | Manages cross-repo symbol relationships in `rag.bridge` |
 
 ---
 
@@ -73,7 +75,7 @@ Two schemas are used:
 | Table | Purpose |
 |--------|----------|
 | `snippet` | Embedded text chunks |
-| `bridge` | Cross-repo symbol links (future) |
+| `bridge` | Cross-repo symbol relationships (calls, extends, implements) |
 | `answer_log` | Query history (optional) |
 
 **Extensions required**
@@ -147,14 +149,30 @@ export MISTRALAI_API_KEY=sk-...
           --maxLines=200 --overlap=20"
 ```
 
+#### With Cross-Repo Bridge Building
+```bash
+export MISTRALAI_API_KEY=sk-...
+./gradlew :ingest-worker:bootRun \
+  --args="--project=orders-app --repoKind=implementation --version=impl@dev \
+          --gitUrl=https://github.com/org/orders-impl.git --branch=main \
+          --coreGitUrl=https://github.com/org/orders-core.git --coreBranch=main \
+          --coreVersion=core@v1.0 \
+          --gitUsername=user --gitPassword=token \
+          --include=src --exts=kt,java,md \
+          --maxLines=200 --overlap=20 --buildBridges=true"
+```
+
 **Expected output**
 ```
-Cloning repository (commit: abc123) to /tmp/docy-clone-xyz
+Cloning implementation repo (commit: abc123) to /tmp/docy-clone-xyz
+Cloning core repo (commit: def456) to /tmp/docy-clone-abc
 Ingest start: project=orders-app repoKind=implementation version=impl@dev dir=/tmp/docy-clone-xyz
 Deleted 0 existing snippets
 Found 87 files to index
-Ingest done: files=87, chunks=432, embedded=432, time=4500 ms
-Cleaning up cloned repository at /tmp/docy-clone-xyz
+Building cross-repo bridges...
+Built 45 cross-repo bridges
+Ingest done: files=87, chunks=432, embedded=432, bridges=45, time=6200 ms
+Cleaning up cloned repositories
 ```
 
 ---
@@ -183,8 +201,11 @@ The worker is intentionally CLI-first but all logic is exposed in DAOs + service
 1. ✅ Verify migrations (schemas `app`, `rag` exist).
 2. ✅ Confirm `MISTRALAI_API_KEY` and embedding works.
 3. ✅ Add `JGit` clone support for `--gitUrl`.
-4. ⏭ Add `BridgeBuilder` pass for cross-repo relations.
-5. ⏭ Enable `/api/ask/stream` SSE for live token output.
+4. ✅ Add `BridgeBuilder` pass for cross-repo relations.
+5. ✅ Enable `/api/ask/stream` SSE for live token output (start/token/done/error events).
+6. ✅ Wire HTMX UI to consume the streaming endpoint and display incremental answers (EventSource + incremental DOM updates).
+7. ⏭ Integrate real Mistral embeddings API in `Embedder` service.
+8. ⏭ Add automated/UI smoke tests for the streaming ask flow (both happy path and error fallback).
 
 ---
 
@@ -206,4 +227,4 @@ For any contributor:
 
 ---
 
-*Last synced: 2025-10-09*
+*Last synced: 2025-10-09 (SSE streaming + HTMX client wired)*

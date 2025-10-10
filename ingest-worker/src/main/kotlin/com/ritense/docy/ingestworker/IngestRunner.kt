@@ -26,32 +26,49 @@ class IngestRunner(
         val config = IngestConfig.fromMap(parsedArgs)
         logger.info("Starting ingest with config: $config")
 
-        var tempCloneDir: Path? = null
+        var tempImplCloneDir: Path? = null
+        var tempCoreCloneDir: Path? = null
+
         try {
-            val workingDir = if (config.gitUrl != null) {
-                // Clone repository
+            // Clone or resolve implementation repository
+            val implWorkingDir = if (config.gitUrl != null) {
                 val cloneResult = gitCloner.clone(
                     gitUrl = config.gitUrl,
                     branch = config.branch,
                     username = config.gitUsername,
                     password = config.gitPassword
                 )
-                tempCloneDir = cloneResult.path
-                logger.info("Cloned repository (commit: ${cloneResult.commitId}) to ${cloneResult.path}")
+                tempImplCloneDir = cloneResult.path
+                logger.info("Cloned implementation repo (commit: ${cloneResult.commitId}) to ${cloneResult.path}")
                 cloneResult.path
             } else {
-                // Use provided directory
                 config.dir ?: throw IllegalArgumentException("Either --gitUrl or --dir must be provided")
             }
 
-            ingestService.ingest(config.copy(dir = workingDir))
+            // Clone or resolve core repository if specified
+            val coreWorkingDir = if (config.coreGitUrl != null) {
+                val cloneResult = gitCloner.clone(
+                    gitUrl = config.coreGitUrl,
+                    branch = config.coreBranch,
+                    username = config.gitUsername,
+                    password = config.gitPassword
+                )
+                tempCoreCloneDir = cloneResult.path
+                logger.info("Cloned core repo (commit: ${cloneResult.commitId}) to ${cloneResult.path}")
+                cloneResult.path
+            } else {
+                config.coreDir
+            }
+
+            ingestService.ingest(config.copy(dir = implWorkingDir, coreDir = coreWorkingDir))
 
         } catch (e: Exception) {
             logger.error("Ingest failed: ${e.message}", e)
             throw e
         } finally {
-            // Clean up cloned repository if it exists
-            tempCloneDir?.let { gitCloner.cleanup(it) }
+            // Clean up cloned repositories
+            tempImplCloneDir?.let { gitCloner.cleanup(it) }
+            tempCoreCloneDir?.let { gitCloner.cleanup(it) }
         }
     }
 
@@ -74,10 +91,15 @@ data class IngestConfig(
     val branch: String?,
     val gitUsername: String?,
     val gitPassword: String?,
+    val coreDir: Path?,
+    val coreGitUrl: String?,
+    val coreBranch: String?,
+    val coreVersion: String?,
     val include: List<String>,
     val exts: List<String>,
     val maxLines: Int,
-    val overlap: Int
+    val overlap: Int,
+    val buildBridges: Boolean
 ) {
     companion object {
         fun fromMap(args: Map<String, String>): IngestConfig {
@@ -90,10 +112,15 @@ data class IngestConfig(
                 branch = args["branch"],
                 gitUsername = args["gitUsername"],
                 gitPassword = args["gitPassword"],
+                coreDir = args["coreDir"]?.let { Path(it) },
+                coreGitUrl = args["coreGitUrl"],
+                coreBranch = args["coreBranch"],
+                coreVersion = args["coreVersion"],
                 include = args["include"]?.split(",") ?: listOf("src"),
                 exts = args["exts"]?.split(",") ?: listOf("kt", "java", "md"),
                 maxLines = args["maxLines"]?.toIntOrNull() ?: 200,
-                overlap = args["overlap"]?.toIntOrNull() ?: 20
+                overlap = args["overlap"]?.toIntOrNull() ?: 20,
+                buildBridges = args["buildBridges"]?.toBoolean() ?: true
             )
         }
     }

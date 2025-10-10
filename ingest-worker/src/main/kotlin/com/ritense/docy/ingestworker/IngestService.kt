@@ -1,5 +1,6 @@
 package com.ritense.docy.ingestworker
 
+import com.ritense.docy.ingestworker.bridge.BridgeBuilder
 import com.ritense.docy.ingestworker.db.IngestRunDao
 import com.ritense.docy.ingestworker.db.RegistryDao
 import com.ritense.docy.ingestworker.db.SnippetDao
@@ -7,6 +8,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.*
 import kotlin.io.path.extension
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
@@ -18,7 +20,8 @@ class IngestService(
     private val registryDao: RegistryDao,
     private val snippetDao: SnippetDao,
     private val ingestRunDao: IngestRunDao,
-    private val embedder: Embedder
+    private val embedder: Embedder,
+    private val bridgeBuilder: BridgeBuilder
 ) {
 
     private val logger = LoggerFactory.getLogger(IngestService::class.java)
@@ -89,12 +92,37 @@ class IngestService(
                 }
             }
 
+            // Build cross-repo bridges if core repository is specified
+            var bridgeCount = 0
+            if (config.buildBridges && config.coreDir != null) {
+                logger.info("Building cross-repo bridges...")
+
+                // Get or create core repo/version entries
+                val coreIds = registryDao.ensureProjectRepoVersion(
+                    config.project,
+                    "core",
+                    config.coreVersion ?: "core@latest"
+                )
+
+                bridgeCount = bridgeBuilder.buildBridges(
+                    projectId = ids.projectId,
+                    implRepoId = ids.repoId,
+                    implVersionId = ids.versionId,
+                    coreRepoId = coreIds.repoId,
+                    coreVersionId = coreIds.versionId,
+                    implRepoPath = workingDir,
+                    coreRepoPath = config.coreDir
+                )
+
+                logger.info("Built $bridgeCount cross-repo bridges")
+            }
+
             // Update stats and mark run as successful
             ingestRunDao.updateStats(runId, files.size, totalChunks, totalEmbedded)
             ingestRunDao.finish(runId, true)
 
             val duration = System.currentTimeMillis() - startTime
-            logger.info("Ingest done: files=${files.size}, chunks=$totalChunks, embedded=$totalEmbedded, time=${duration} ms")
+            logger.info("Ingest done: files=${files.size}, chunks=$totalChunks, embedded=$totalEmbedded, bridges=$bridgeCount, time=${duration} ms")
 
         } catch (e: Exception) {
             ingestRunDao.finish(runId, false)

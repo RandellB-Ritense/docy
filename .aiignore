@@ -1,0 +1,97 @@
+# Build artifacts and compiled files
+.gradle/
+build/
+out/
+bin/
+gradle/wrapper/gradle-wrapper.jar
+*.jar
+*.class
+*.kotlin_module
+
+# IDE files
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+.springBeans
+.sts4-cache
+.apt_generated
+
+# Environment and secrets
+.env
+.env.local
+.env.production
+*.key
+*.pem
+application-local.properties
+application-secrets.yml
+
+# Database and data files
+data/
+*.db
+*.sqlite
+*.sql.backup
+pgdata/
+postgres_data/
+
+# Logs
+*.log
+logs/
+log/
+
+# Temporary files
+*.tmp
+*.temp
+.tmp/
+temp/
+
+# Docker volumes and data
+docker/data/
+/data/
+
+# Generated documentation
+docs/build/
+javadoc/
+
+# Test coverage and reports
+coverage/
+test-results/
+reports/
+jacoco/
+
+# Gradle daemon and cache
+.gradle/daemon/
+.gradle/caches/
+gradle.properties.local
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# External libraries (already handled by IDE but for completeness)
+External Libraries/
+Scratches and Consoles/
+
+# Large generated files
+*.heap
+*.hprof
+
+# Webpack/Node (if any frontend assets)
+node_modules/
+dist/
+*.bundle.js
+*.chunk.js
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# PostgreSQL specific
+*.pgdump

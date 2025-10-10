@@ -12,6 +12,7 @@
         textarea{width:100%;min-height:120px;}
         pre{background:#f6f8fa;padding:1rem;border-radius:8px;overflow:auto;}
         .muted{color:#666;font-size:.9rem}
+        .error{color:#a5282c;font-weight:600;}
     </style>
 </head>
 <body>
@@ -33,11 +34,144 @@
     <div style="margin-top:1rem;">
         <button class="btn" type="submit">Ask</button>
     </div>
-    <p class="muted">Non-streaming for now. SSE later.</p>
 </form>
 
 <div id="answer" class="box">
     <p class="muted">Your answer will appear here.</p>
 </div>
+
+<script>
+(function() {
+    function parseData(raw) {
+        if (!raw) return {};
+        try { return JSON.parse(raw); } catch (err) { return {}; }
+    }
+
+    function renderList(listEl, items) {
+        if (!listEl) return;
+        listEl.innerHTML = "";
+        (items || []).forEach(function(item) {
+            const li = document.createElement("li");
+            li.textContent = item;
+            listEl.appendChild(li);
+        });
+    }
+
+    function toggleSection(section, visible) {
+        if (!section) return;
+        section.style.display = visible ? "" : "none";
+    }
+
+    function setMeta(metaEl, data) {
+        if (!metaEl) return;
+        if (!data) {
+            metaEl.textContent = "";
+            return;
+        }
+        const pieces = [];
+        if (data.meta && data.meta.models && data.meta.models.gen) {
+            pieces.push("Model: " + data.meta.models.gen);
+        }
+        if (typeof data.latencyMs === "number") {
+            pieces.push("Latency: " + data.latencyMs + " ms");
+        }
+        if (data.traceId) {
+            pieces.push("Trace: " + data.traceId);
+        }
+        metaEl.textContent = pieces.join(" · ");
+    }
+
+    function startStream(container) {
+        if (!container || container.dataset.bound === "true") return;
+        const streamUrl = container.getAttribute("data-stream-url");
+        if (!streamUrl) return;
+
+        container.dataset.bound = "true";
+        let buffer = "";
+
+        const statusEl = container.querySelector("[data-role=\"status\"]");
+        const planSection = container.querySelector("[data-role=\"plan-section\"]");
+        const planList = container.querySelector("[data-role=\"plan-list\"]");
+        const answerEl = container.querySelector("[data-role=\"answer\"]");
+        const verifySection = container.querySelector("[data-role=\"verify-section\"]");
+        const verifyList = container.querySelector("[data-role=\"verify-list\"]");
+        const metaEl = container.querySelector("[data-role=\"meta\"]");
+
+        if (statusEl) statusEl.textContent = "Starting stream…";
+
+        const source = new EventSource(streamUrl);
+
+        function closeSource() {
+            if (container.dataset.closed === "true") return;
+            container.dataset.closed = "true";
+            try { source.close(); } catch (err) { /* no-op */ }
+        }
+
+        source.addEventListener("start", function(evt) {
+            const data = parseData(evt.data);
+            if (statusEl) statusEl.textContent = "Streaming answer…";
+            if (Array.isArray(data.plan) && data.plan.length > 0) {
+                toggleSection(planSection, true);
+                renderList(planList, data.plan);
+            }
+            if (Array.isArray(data.verify) && data.verify.length > 0) {
+                toggleSection(verifySection, true);
+                renderList(verifyList, data.verify);
+            }
+        });
+
+        source.addEventListener("token", function(evt) {
+            const data = parseData(evt.data);
+            const chunk = data && data.content ? data.content : "";
+            if (!chunk) return;
+            buffer += chunk;
+            if (answerEl) answerEl.textContent = buffer;
+        });
+
+        source.addEventListener("done", function(evt) {
+            const data = parseData(evt.data);
+            if (statusEl) {
+                statusEl.textContent = typeof data.latencyMs === "number"
+                    ? "Completed in " + data.latencyMs + " ms"
+                    : "Completed.";
+                statusEl.classList.remove("error");
+                statusEl.classList.add("muted");
+            }
+            if (Array.isArray(data.verify) && data.verify.length > 0) {
+                toggleSection(verifySection, true);
+                renderList(verifyList, data.verify);
+            }
+            setMeta(metaEl, data);
+            closeSource();
+        });
+
+        source.addEventListener("error", function(evt) {
+            const data = parseData(evt.data);
+            if (statusEl) {
+                statusEl.textContent = "Error: " + (data.message || "Unexpected error during streaming.");
+                statusEl.classList.remove("muted");
+                statusEl.classList.add("error");
+            }
+            closeSource();
+        });
+
+        source.onerror = function() {
+            if (statusEl) {
+                statusEl.textContent = "Connection lost.";
+                statusEl.classList.remove("muted");
+                statusEl.classList.add("error");
+            }
+            closeSource();
+        };
+    }
+
+    document.body.addEventListener("htmx:afterSwap", function(evt) {
+        const target = evt.target || evt.detail && evt.detail.target;
+        if (!target || target.id !== "answer") return;
+        const container = target.querySelector("[data-stream-url]");
+        if (container) startStream(container);
+    });
+})();
+</script>
 </body>
 </html>

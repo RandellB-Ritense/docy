@@ -6,8 +6,10 @@ import org.springframework.ai.chat.prompt.Prompt
 import org.springframework.ai.chat.prompt.SystemPromptTemplate
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
+import org.springframework.http.codec.ServerSentEvent
 import org.springframework.web.bind.annotation.*
 import reactor.core.publisher.Flux
+import reactor.core.publisher.Mono
 import java.util.*
 
 @RestController
@@ -22,35 +24,25 @@ class AskController(private val chatClientBuilder: ChatClient.Builder) {
         - Don't invent file paths. Only propose diffs when asked and keep them minimal.
         """.trimIndent()
     )
+    private val defaultPlan = listOf("Analyze", "Propose steps", "List verification")
 
     @PostMapping("/ask")
     fun ask(@RequestBody req: AskRequest): ResponseEntity<AskResponse> {
         val trace = req.traceId ?: UUID.randomUUID().toString()
 
-        val systemMsg = systemTemplate.createMessage()
-        val userMsg = UserMessage(buildString {
-            appendLine("Project: ${req.projectId}")
-            req.context?.let { ctx ->
-                if (!ctx.implVersion.isNullOrBlank()) appendLine("ImplVersion: ${ctx.implVersion}")
-                if (!ctx.coreVersion.isNullOrBlank()) appendLine("CoreVersion: ${ctx.coreVersion}")
-                if (!ctx.moduleHint.isNullOrBlank()) appendLine("Module: ${ctx.moduleHint}")
-                if (!ctx.fileHint.isNullOrBlank()) appendLine("FileHint: ${ctx.fileHint}")
-            }
-            appendLine()
-            appendLine("Question:")
-            appendLine(req.question.trim())
-        })
+        val prompt = buildPrompt(req)
+        val verifySteps = determineVerifySteps(req)
 
         val chat = chatClientBuilder.build()
         val t0 = System.currentTimeMillis()
-        val answer = chat.prompt(Prompt(listOf(systemMsg, userMsg))).call().content()
+        val answer = chat.prompt(prompt).call().content()
         val dt = (System.currentTimeMillis() - t0).toInt()
 
         val resp = AskResponse(
             projectId = req.projectId,
-            plan = listOf("Analyze", "Propose steps", "List verification"),
+            plan = defaultPlan,
             answer = answer?.ifBlank { "No content returned." } ?: "No answer returned.",
-            verify = if (req.flags?.includeVerifySteps == true) listOf("./gradlew test") else emptyList(),
+            verify = verifySteps,
             meta = Meta(
                 retrieval = RetrievalMeta(0, 0, dt),
                 models = ModelsMeta(gen = "mistral-large-latest", embed = "mistral-embed"),
@@ -62,9 +54,72 @@ class AskController(private val chatClientBuilder: ChatClient.Builder) {
     }
 
     @PostMapping("/ask/stream", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
-    fun askStream(@RequestBody req: AskRequest): Flux<StreamEvent> {
+    fun askStream(@RequestBody req: AskRequest): Flux<ServerSentEvent<StreamEvent>> = Flux.defer {
         val trace = req.traceId ?: UUID.randomUUID().toString()
+        val prompt = buildPrompt(req)
+        val verifySteps = determineVerifySteps(req)
+        val chat = chatClientBuilder.build()
+        val startTime = System.currentTimeMillis()
 
+        val startData = mutableMapOf<String, Any>(
+            "traceId" to trace,
+            "projectId" to req.projectId,
+            "plan" to defaultPlan
+        )
+        if (verifySteps.isNotEmpty()) startData["verify"] = verifySteps
+        req.context?.implVersion?.takeIf { it.isNotBlank() }?.let { startData["implVersion"] = it }
+        req.context?.coreVersion?.takeIf { it.isNotBlank() }?.let { startData["coreVersion"] = it }
+
+        val startEvent = ServerSentEvent.builder(StreamEvent(type = "start", data = startData))
+            .event("start")
+            .id(trace)
+            .build()
+
+        val tokenFlux = try {
+            chat.prompt(prompt)
+                .stream()
+                .content()
+                .filter { it.isNotBlank() }
+                .map { chunk ->
+                    ServerSentEvent.builder(
+                        StreamEvent(type = "token", data = mapOf("content" to chunk))
+                    ).event("token").id(trace).build()
+                }
+        } catch (ex: Exception) {
+            return@defer Flux.concat(
+                Flux.just(startEvent),
+                Flux.just(errorEvent(trace, ex))
+            )
+        }
+
+        val doneEventFlux = Mono.fromCallable {
+            val latency = (System.currentTimeMillis() - startTime).toInt()
+            val doneData = mutableMapOf<String, Any>(
+                "traceId" to trace,
+                "latencyMs" to latency,
+                "meta" to Meta(
+                    retrieval = RetrievalMeta(0, 0, latency),
+                    models = ModelsMeta(gen = "mistral-large-latest", embed = "mistral-embed"),
+                    versions = VersionsMeta(req.context?.implVersion, req.context?.coreVersion),
+                    traceId = trace
+                )
+            )
+            if (verifySteps.isNotEmpty()) doneData["verify"] = verifySteps
+
+            ServerSentEvent.builder(StreamEvent(type = "done", data = doneData))
+                .event("done")
+                .id(trace)
+                .build()
+        }.flux()
+
+        Flux.concat(
+            Flux.just(startEvent),
+            tokenFlux,
+            doneEventFlux
+        ).onErrorResume { ex -> Flux.just(errorEvent(trace, ex)) }
+    }
+
+    private fun buildPrompt(req: AskRequest): Prompt {
         val systemMsg = systemTemplate.createMessage()
         val userMsg = UserMessage(buildString {
             appendLine("Project: ${req.projectId}")
@@ -78,65 +133,20 @@ class AskController(private val chatClientBuilder: ChatClient.Builder) {
             appendLine("Question:")
             appendLine(req.question.trim())
         })
-
-        val chat = chatClientBuilder.build()
-
-        return Flux.create { sink ->
-            try {
-                // Send start event
-                sink.next(
-                    StreamEvent(
-                        type = "start",
-                        data = mapOf(
-                            "traceId" to trace,
-                            "projectId" to req.projectId
-                        )
-                    )
-                )
-
-                // Stream tokens
-                val t0 = System.currentTimeMillis()
-                chat.prompt(Prompt(listOf(systemMsg, userMsg)))
-                    .stream()
-                    .content()
-                    .subscribe(
-                        { token ->
-                            sink.next(StreamEvent(type = "token", data = mapOf("content" to token)))
-                        },
-                        { error ->
-                            sink.next(
-                                StreamEvent(
-                                    type = "error",
-                                    data = mapOf("message" to (error.message ?: "Unknown error"))
-                                )
-                            )
-                            sink.complete()
-                        },
-                        {
-                            val dt = (System.currentTimeMillis() - t0).toInt()
-                            // Send completion event
-                            sink.next(
-                                StreamEvent(
-                                    type = "done",
-                                    data = mapOf(
-                                        "traceId" to trace,
-                                        "latencyMs" to dt,
-                                        "model" to "mistral-large-latest"
-                                    )
-                                )
-                            )
-                            sink.complete()
-                        }
-                    )
-            } catch (e: Exception) {
-                sink.next(
-                    StreamEvent(
-                        type = "error",
-                        data = mapOf("message" to (e.message ?: "Unknown error"))
-                    )
-                )
-                sink.complete()
-            }
-        }
+        return Prompt(listOf(systemMsg, userMsg))
     }
+
+    private fun determineVerifySteps(req: AskRequest): List<String> =
+        if (req.flags?.includeVerifySteps == true) listOf("./gradlew test") else emptyList()
+
+    private fun errorEvent(trace: String, error: Throwable): ServerSentEvent<StreamEvent> =
+        ServerSentEvent.builder(
+            StreamEvent(
+                type = "error",
+                data = mapOf(
+                    "traceId" to trace,
+                    "message" to (error.message ?: "Unknown error")
+                )
+            )
+        ).event("error").id(trace).build()
 }
