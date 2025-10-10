@@ -9,7 +9,7 @@ spring:
   flyway:
     enabled: true
     schemas: [app, rag]
-    locations: [classpath:db/migration]
+    locations: [classpath:/db/migration]
 
   ai:
     model:
