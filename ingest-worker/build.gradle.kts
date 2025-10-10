@@ -20,13 +20,16 @@ repositories {
 }
 
 dependencies {
+    runtimeOnly("org.postgresql:postgresql")
+    implementation(project(":agent-core")) // brings Spring AI to compileClasspath
+
     implementation("org.springframework.boot:spring-boot-starter")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.17.1")
     implementation("org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r")
 
-    runtimeOnly(project(":agent-core"))
-    runtimeOnly("org.postgresql:postgresql")
+    implementation("org.springframework.ai:spring-ai-spring-boot-starter:1.0.3")
+    implementation("org.springframework.ai:spring-ai-starter-model-mistral-ai:1.0.3")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }

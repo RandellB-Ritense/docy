@@ -8,7 +8,6 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.*
 import kotlin.io.path.extension
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
@@ -84,7 +83,7 @@ class IngestService(
                     var embeddedThisFile = 0
                     val tEmbed0 = System.currentTimeMillis()
                     chunks.forEachIndexed { cidx, chunk ->
-                        val embedding = embedder.embed(chunk)
+                        val embedding = embedder.embed(chunk).toList()
                         snippetDao.insertSnippet(
                             projectId = ids.projectId,
                             repoId = ids.repoId,
@@ -205,14 +204,5 @@ class IngestService(
         }
 
         return chunks
-    }
-}
-
-@Service
-class Embedder {
-    // Placeholder - will be implemented with Spring AI Mistral integration
-    fun embed(text: String): FloatArray {
-        // TODO: Integrate with Mistral embeddings API
-        return FloatArray(1024) { 0.0f }
     }
 }

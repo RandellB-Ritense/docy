@@ -31,7 +31,7 @@ class SnippetDao(private val jdbc: NamedParameterJdbcTemplate) {
         code: String,
         imports: List<String>,
         metadata: String,
-        embedding: FloatArray
+        embedding: List<Float>
     ) {
         // Build pgvector literal
         val vecLiteral = buildString {

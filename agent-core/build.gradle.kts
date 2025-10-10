@@ -26,12 +26,16 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.springframework.ai:spring-ai-bom:1.0.2"))
+
+    // Align all Spring AI versions via BOM
+    implementation("org.springframework.ai:spring-ai-spring-boot-starter:1.0.3")
+    implementation("org.springframework.ai:spring-ai-starter-model-mistral-ai:1.0.3")
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-webflux")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-validation")
-
+    // Core Spring AI autoconfig + the Mistral provider (chat + embeddings)
+    implementation("org.springframework.ai:spring-ai-spring-boot-starter")
 
     implementation("org.flywaydb:flyway-core:10.17.0")
     implementation("org.flywaydb:flyway-database-postgresql:10.17.0")
@@ -39,7 +43,6 @@ dependencies {
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.17.1")
 
     implementation("me.paulschwarz:spring-dotenv:4.0.0")
-    implementation("org.springframework.ai:spring-ai-starter-model-mistral-ai")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 
