@@ -18,15 +18,16 @@ It helps developers explore and extend large codebases using AI-assisted search,
 |---------|--------------|--------|
 | **agent-core** | Spring Boot backend API. Handles `/api/ask`, streams responses from Mistral, will later query RAG. | ✅ working |
 | **ui-app** | Backend-rendered HTMX UI for engineers to ask questions. | ✅ working |
-| **ingest-worker** | CLI app that indexes repos into Postgres + pgvector. | 🚧 in progress |
+| **ingest-worker** | CLI app that indexes repos into Postgres + pgvector. | ✅ working |
 
 **Tech Stack**
 - Kotlin 21, Gradle 8.14
 - Spring Boot 3.3.x
-- Spring AI 0.8+ (Mistral starter)
+- Spring AI 0.8+ (Mistral + Ollama starters)
 - PostgreSQL 16 + pgvector
 - HTMX + Thymeleaf
-- Mistral models (`mistral-large-latest`, `mistral-embed`)
+- Mistral models for chat (`mistral-large-latest`)
+- Ollama for embeddings (runs on localhost:11434)
 - JGit 6.10 for Git repository operations
 
 ---
@@ -38,9 +39,10 @@ Indexes local repositories into the vector database for later retrieval.
 **Responsibilities**
 - Scan a project directory (`src/...`) or clone from Git URL.
 - Chunk code/docs.
-- Embed text with Mistral.
+- Embed text with Ollama.
 - Insert snippets into `rag.snippet`.
 - Record ingestion metadata in `app.ingest_run`.
+- Build cross-repo bridges between implementation and core repositories.
 
 **Key Classes**
 | Class | Purpose |
@@ -51,7 +53,7 @@ Indexes local repositories into the vector database for later retrieval.
 | `GitCloner` | Clones Git repositories to temporary directories |
 | `BridgeBuilder` | Analyzes cross-repo symbol relations between implementation and core repositories |
 | `FileScanner` / `SimpleChunker` | File traversal and chunk splitting (integrated in IngestService) |
-| `Embedder` | Calls Mistral embeddings via Spring AI |
+| `Embedder` | Calls Ollama embeddings via Spring AI (`@Qualifier("ollamaEmbeddingModel")`) |
 | `RegistryDao` | Ensures `workspace` / `project` / `repo` / `version` rows exist |
 | `SnippetDao` | Inserts rows into `rag.snippet` |
 | `IngestRunDao` | Tracks ingestion runs for progress logs |
@@ -89,6 +91,10 @@ CREATE SCHEMA IF NOT EXISTS rag;
 ---
 
 ## Environment
+
+### Prerequisites
+- **Ollama** must be running on `localhost:11434` for embeddings
+- **PostgreSQL 16** with pgvector extension
 
 ### `.env`
 ```dotenv
@@ -204,8 +210,11 @@ The worker is intentionally CLI-first but all logic is exposed in DAOs + service
 4. ✅ Add `BridgeBuilder` pass for cross-repo relations.
 5. ✅ Enable `/api/ask/stream` SSE for live token output (start/token/done/error events).
 6. ✅ Wire HTMX UI to consume the streaming endpoint and display incremental answers (EventSource + incremental DOM updates).
-7. ⏭ Integrate real Mistral embeddings API in `Embedder` service.
-8. ⏭ Add automated/UI smoke tests for the streaming ask flow (both happy path and error fallback).
+7. ✅ Integrate embeddings API in `Embedder` service (switched from Mistral to Ollama).
+8. ⏭ Configure correct Ollama embedding model in `application.yml` (replace `mistral-embed` with `nomic-embed-text` or similar).
+9. ⏭ Test full ingestion pipeline with real repositories.
+10. ⏭ Add automated/UI smoke tests for the streaming ask flow (both happy path and error fallback).
+11. ⏭ Begin RAG retriever in `agent-core` that queries `rag.snippet` by semantic similarity.
 
 ---
 
@@ -227,4 +236,4 @@ For any contributor:
 
 ---
 
-*Last synced: 2025-10-09 (SSE streaming + HTMX client wired)*
+*Last synced: 2025-10-12 (Ingest Worker completed with Ollama embeddings)*

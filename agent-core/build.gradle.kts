@@ -9,7 +9,7 @@ plugins {
 configurations {
     create("flywayMigration")
 }
-val springAiVersion by extra("1.0.2")
+val springAiVersion: String by rootProject.extra
 
 group = "com.ritense.docy"
 version = "0.0.1-SNAPSHOT"
@@ -26,16 +26,16 @@ repositories {
 }
 
 dependencies {
+    // Use Spring AI BOM for version management
+    implementation(platform("org.springframework.ai:spring-ai-bom:$springAiVersion"))
+    
+    implementation("org.springframework.ai:spring-ai-starter-model-mistral-ai")
+    implementation("org.springframework.ai:spring-ai-starter-model-ollama")
 
-    // Align all Spring AI versions via BOM
-    implementation("org.springframework.ai:spring-ai-spring-boot-starter:1.0.3")
-    implementation("org.springframework.ai:spring-ai-starter-model-mistral-ai:1.0.3")
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-webflux")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-validation")
-    // Core Spring AI autoconfig + the Mistral provider (chat + embeddings)
-    implementation("org.springframework.ai:spring-ai-spring-boot-starter")
 
     implementation("org.flywaydb:flyway-core:10.17.0")
     implementation("org.flywaydb:flyway-database-postgresql:10.17.0")
@@ -57,11 +57,6 @@ java {
 kotlin {
     compilerOptions {
         freeCompilerArgs.addAll("-Xjsr305=strict")
-    }
-}
-dependencyManagement {
-    imports {
-        mavenBom("org.springframework.ai:spring-ai-bom:$springAiVersion")
     }
 }
 

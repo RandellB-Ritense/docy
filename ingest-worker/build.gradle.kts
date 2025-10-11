@@ -19,7 +19,12 @@ repositories {
     mavenCentral()
 }
 
+val springAiVersion: String by rootProject.extra
+
 dependencies {
+    // Use Spring AI BOM for version management
+    implementation(platform("org.springframework.ai:spring-ai-bom:$springAiVersion"))
+    
     runtimeOnly("org.postgresql:postgresql")
     implementation(project(":agent-core")) // brings Spring AI to compileClasspath
 
@@ -28,8 +33,9 @@ dependencies {
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.17.1")
     implementation("org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r")
 
-    implementation("org.springframework.ai:spring-ai-spring-boot-starter:1.0.3")
-    implementation("org.springframework.ai:spring-ai-starter-model-mistral-ai:1.0.3")
+    implementation("org.springframework.ai:spring-ai-starter-model-mistral-ai")
+    implementation("org.springframework.ai:spring-ai-starter-model-ollama")
+
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }

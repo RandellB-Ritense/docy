@@ -1,9 +1,12 @@
 spring:
   main:
     web-application-type: none
-  config:
-    import: "optional:classpath:/docy-common.yml"
   application.name: ingest-worker
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.model.mistralai.autoconfigure.MistralAiChatAutoConfiguration
+      - org.springframework.ai.model.mistralai.autoconfigure.MistralAiEmbeddingAutoConfiguration
+      - org.springframework.ai.model.mistralai.autoconfigure.MistralAiModerationAutoConfiguration
   datasource:
     url: jdbc:postgresql://localhost:5432/docy
     username: postgres
@@ -17,13 +20,19 @@ spring:
     hibernate:
       ddl-auto: none
   ai:
-    model:
-      embedding: mistral
-    mistralai:
-      api-key: ${MISTRALAI_API_KEY}
+    ollama:
+      base-url: http://localhost:11434
+      chat:
+        options:
+          model: mistral:7b
       embedding:
         options:
-          model: mistral-embed
+          model: mxbai-embed-large
+      init:
+        pull-model-strategy: always
+        timeout: 60s
+        max-retries: 1
+
 logging:
   level:
     root: INFO

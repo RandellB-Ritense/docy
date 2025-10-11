@@ -18,6 +18,9 @@ allprojects {
     }
 }
 
+// Shared Spring AI version - defined in agent-core and inherited by other modules
+extra["springAiVersion"] = "1.0.3"
+
 /* ---------- load .env once and inject into all subprojects ---------- */
 val rootEnv: Map<String, String> = run {
     val f = file(".env")
