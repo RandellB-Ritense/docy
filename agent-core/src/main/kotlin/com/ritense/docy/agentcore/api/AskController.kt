@@ -1,5 +1,6 @@
 package com.ritense.docy.agentcore.api
 
+import com.ritense.docy.agentcore.service.ProjectService
 import org.springframework.ai.chat.client.ChatClient
 import org.springframework.ai.chat.messages.UserMessage
 import org.springframework.ai.chat.prompt.Prompt
@@ -15,12 +16,25 @@ import java.util.*
 @RestController
 @RequestMapping("/api")
 @CrossOrigin(origins = ["http://localhost:5173"])
-class AskController(private val chatClientBuilder: ChatClient.Builder) {
+class AskController(
+    private val chatClientBuilder: ChatClient.Builder,
+    private val projectService: ProjectService
+) {
 
     @GetMapping("/projects")
     fun getProjects(): ResponseEntity<List<String>> {
-        // TODO: This should eventually come from a database or configuration
-        return ResponseEntity.ok(listOf("orders-app", "billing-app"))
+        return ResponseEntity.ok(projectService.getAllProjects())
+    }
+
+    @PostMapping("/admin/projects")
+    fun addProject(@RequestBody request: AddProjectRequest): ResponseEntity<Map<String, Any>> {
+        return try {
+            val project = projectService.addProject(request.name)
+            val allProjects = projectService.getAllProjects()
+            ResponseEntity.ok(mapOf("success" to true, "project" to project.name, "projects" to allProjects))
+        } catch (e: IllegalArgumentException) {
+            ResponseEntity.badRequest().body(mapOf("error" to (e.message ?: "Unknown error")))
+        }
     }
 
     private val systemTemplate = SystemPromptTemplate(

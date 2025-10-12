@@ -1,0 +1,112 @@
+import { useState, FormEvent } from 'react';
+import {
+  Container,
+  Paper,
+  Typography,
+  TextField,
+  Button,
+  Box,
+  Alert,
+  List,
+  ListItem,
+  ListItemText,
+} from '@mui/material';
+
+function AdminPanel() {
+  const [projectName, setProjectName] = useState('');
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [projects, setProjects] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!projectName.trim()) {
+      setMessage({ type: 'error', text: 'Project name cannot be empty' });
+      return;
+    }
+
+    setLoading(true);
+    setMessage(null);
+
+    try {
+      const response = await fetch('/api/admin/projects', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ name: projectName.trim() }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setMessage({ type: 'success', text: `Project "${data.project}" added successfully!` });
+        setProjects(data.projects || []);
+        setProjectName('');
+      } else {
+        setMessage({ type: 'error', text: data.error || 'Failed to add project' });
+      }
+    } catch (error) {
+      setMessage({ type: 'error', text: 'Network error. Please try again.' });
+      console.error('Error adding project:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Container maxWidth="md" sx={{ py: 4 }}>
+      <Typography variant="h3" component="h1" gutterBottom>
+        Admin Panel
+      </Typography>
+      <Typography variant="body1" color="text.secondary" gutterBottom sx={{ mb: 3 }}>
+        Add new projects to the system
+      </Typography>
+
+      <Paper sx={{ p: 3, mb: 3 }}>
+        <form onSubmit={handleSubmit}>
+          <TextField
+            fullWidth
+            label="Project Name"
+            placeholder="e.g., customer-portal"
+            value={projectName}
+            onChange={(e) => setProjectName(e.target.value)}
+            sx={{ mb: 2 }}
+            disabled={loading}
+          />
+
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading || !projectName.trim()}
+          >
+            {loading ? 'Adding...' : 'Add Project'}
+          </Button>
+        </form>
+
+        {message && (
+          <Box sx={{ mt: 2 }}>
+            <Alert severity={message.type}>{message.text}</Alert>
+          </Box>
+        )}
+      </Paper>
+
+      {projects.length > 0 && (
+        <Paper sx={{ p: 3 }}>
+          <Typography variant="h6" gutterBottom>
+            Current Projects
+          </Typography>
+          <List>
+            {projects.map((project) => (
+              <ListItem key={project}>
+                <ListItemText primary={project} />
+              </ListItem>
+            ))}
+          </List>
+        </Paper>
+      )}
+    </Container>
+  );
+}
+
+export default AdminPanel;

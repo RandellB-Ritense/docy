@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { StreamState, StreamEventData } from './types.ts';
 
 export function useStreamAnswer() {

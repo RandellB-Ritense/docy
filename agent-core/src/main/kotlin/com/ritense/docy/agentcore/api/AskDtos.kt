@@ -48,3 +48,7 @@ data class StreamEvent(
     val type: String, // "start", "token", "done", "error"
     val data: Map<String, Any>
 )
+
+data class AddProjectRequest(
+    val name: String
+)
