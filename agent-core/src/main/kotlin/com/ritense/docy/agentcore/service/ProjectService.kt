@@ -1,5 +1,6 @@
 package com.ritense.docy.agentcore.service
 
+import com.ritense.docy.agentcore.api.ProjectSummary
 import com.ritense.docy.agentcore.domain.Project
 import com.ritense.docy.agentcore.domain.Workspace
 import com.ritense.docy.agentcore.repository.ProjectRepository
@@ -25,8 +26,10 @@ class ProjectService(
         defaultWorkspaceId = workspace.id
     }
 
-    fun getAllProjects(): List<String> {
-        return projectRepository.findAll().map { it.name }
+    fun getAllProjects(): List<ProjectSummary> {
+        return projectRepository.findAll().map { p ->
+            ProjectSummary(id = p.id!!, name = p.name, slug = p.slug)
+        }
     }
 
     fun addProject(name: String): Project {
@@ -50,6 +53,11 @@ class ProjectService(
         )
         
         return projectRepository.save(project)
+    }
+
+    fun deleteProject(id: UUID) {
+
+        projectRepository.deleteById(id)
     }
 
     private fun generateSlug(name: String): String {

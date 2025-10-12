@@ -12,18 +12,22 @@ import {
     Typography,
 } from '@mui/material';
 
+type Project = { id: number; name: string; slug: string };
+
+
 function AdminPanel() {
     const [projectName, setProjectName] = useState('');
     const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-    const [projects, setProjects] = useState<string[]>([]);
+    const [projects, setProjects] = useState<Project[]>([]);
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
         (async () => {
             try {
                 const res = await fetch('/api/projects');
-                const data: string[] = await res.json();
+                const data: Project[] = await res.json();
                 setProjects(data || []);
+                console.log('Projects:', data);
             } catch (e) {
                 console.error('Failed to load projects:', e);
             }
@@ -65,6 +69,13 @@ function AdminPanel() {
             setLoading(false);
         }
     };
+
+    async function handleDelete(project: Project) {
+        await fetch(`/api/admin/projects/${project.id}`, {
+            method: 'DELETE',
+        });
+        setProjects(projects.filter(p => p !== project));
+    }
 
     return (
         <Container maxWidth="md" sx={{py: 4}}>
@@ -110,8 +121,15 @@ function AdminPanel() {
                     </Typography>
                     <List>
                         {projects.map((project) => (
-                            <ListItem key={project}>
-                                <ListItemText primary={project}/>
+                            <ListItem key={project.name}>
+                                <ListItemText primary={project.name}/>
+                                <Button
+                                    type="button"
+                                    variant="contained"
+                                    onClick={() => handleDelete(project)}
+                                    >
+                                    Delete Project
+                                </Button>
                             </ListItem>
                         ))}
                     </List>

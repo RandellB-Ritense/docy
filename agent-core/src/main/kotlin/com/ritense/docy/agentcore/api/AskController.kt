@@ -22,7 +22,7 @@ class AskController(
 ) {
 
     @GetMapping("/projects")
-    fun getProjects(): ResponseEntity<List<String>> {
+    fun getProjects(): ResponseEntity<List<ProjectSummary>?> {
         return ResponseEntity.ok(projectService.getAllProjects())
     }
 
@@ -32,6 +32,17 @@ class AskController(
             val project = projectService.addProject(request.name)
             val allProjects = projectService.getAllProjects()
             ResponseEntity.ok(mapOf("success" to true, "project" to project.name, "projects" to allProjects))
+        } catch (e: IllegalArgumentException) {
+            ResponseEntity.badRequest().body(mapOf("error" to (e.message ?: "Unknown error")))
+        }
+    }
+
+    @DeleteMapping("/admin/projects/{id}")
+    fun deleteProject(@PathVariable id: UUID): ResponseEntity<Map<String, Any>> {
+        return try {
+            projectService.deleteProject(id)
+            val allProjects = projectService.getAllProjects()
+            ResponseEntity.ok(mapOf("success" to true, "projects" to allProjects))
         } catch (e: IllegalArgumentException) {
             ResponseEntity.badRequest().body(mapOf("error" to (e.message ?: "Unknown error")))
         }

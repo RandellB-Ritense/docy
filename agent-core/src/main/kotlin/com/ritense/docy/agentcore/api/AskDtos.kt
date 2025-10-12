@@ -1,5 +1,7 @@
 package com.ritense.docy.agentcore.api
 
+import java.util.UUID
+
 data class AskRequest(
     val projectId: String,
     val question: String,
@@ -52,3 +54,6 @@ data class StreamEvent(
 data class AddProjectRequest(
     val name: String
 )
+
+data class ProjectSummary(val id: UUID, val name: String, val slug: String)
+

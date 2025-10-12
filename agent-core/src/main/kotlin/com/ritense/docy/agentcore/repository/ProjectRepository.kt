@@ -9,4 +9,5 @@ import java.util.*
 interface ProjectRepository : JpaRepository<Project, UUID> {
     fun existsByName(name: String): Boolean
     fun existsBySlug(slug: String): Boolean
+    fun findByName(name: String): Project?
 }
