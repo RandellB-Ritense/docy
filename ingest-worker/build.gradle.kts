@@ -34,8 +34,6 @@ dependencies {
     implementation("org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r")
 
     implementation("org.springframework.ai:spring-ai-starter-model-mistral-ai")
-    implementation("org.springframework.ai:spring-ai-starter-model-ollama")
-
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }

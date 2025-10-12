@@ -11,17 +11,13 @@ spring:
     schemas: [app, rag]
     locations: [classpath:/db/migration]
   ai:
-    ollama:
-      base-url: http://localhost:11434
+    mistralai:
+      api-key: ${MISTRAL_AI_API_KEY}
       chat:
         options:
-          model: mistral:7b
+          model: mistral-large-latest
       embedding:
         options:
-          model: mxbai-embed-large
-      init:
-        pull-model-strategy: always
-        timeout: 60s
-        max-retries: 1
+          model: mistral-embed
 management:
   endpoints.web.exposure.include: "health,info,metrics"

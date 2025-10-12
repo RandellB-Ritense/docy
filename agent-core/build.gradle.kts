@@ -30,7 +30,6 @@ dependencies {
     implementation(platform("org.springframework.ai:spring-ai-bom:$springAiVersion"))
     
     implementation("org.springframework.ai:spring-ai-starter-model-mistral-ai")
-    implementation("org.springframework.ai:spring-ai-starter-model-ollama")
 
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-webflux")
