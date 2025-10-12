@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { AppBar, Toolbar, Button, Box } from '@mui/material';
-import Home from './Home';
-import AdminPanel from './AdminPanel';
+import Home from '../home/Home.tsx';
+import AdminPanel from '../adminPanel/AdminPanel.tsx';
 import './App.css';
 
 function Navigation() {

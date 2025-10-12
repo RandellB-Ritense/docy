@@ -13,7 +13,7 @@ import {
   Alert,
   CircularProgress,
 } from '@mui/material';
-import { useStreamAnswer } from './useStreamAnswer.ts';
+import { useStreamAnswer } from '../../useStreamAnswer.ts';
 
 function Home() {
   const [projects, setProjects] = useState<string[]>([]);
