@@ -36,7 +36,7 @@ data class AskResponse(
 )
 data class Meta(
     val retrieval: RetrievalMeta,
-    val models: ModelsMeta,
+    val models: ModelsMeta?,
     val versions: VersionsMeta?,
     val traceId: String?
 )

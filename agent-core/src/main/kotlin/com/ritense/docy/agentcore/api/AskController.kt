@@ -14,7 +14,14 @@ import java.util.*
 
 @RestController
 @RequestMapping("/api")
+@CrossOrigin(origins = ["http://localhost:5173"])
 class AskController(private val chatClientBuilder: ChatClient.Builder) {
+
+    @GetMapping("/projects")
+    fun getProjects(): ResponseEntity<List<String>> {
+        // TODO: This should eventually come from a database or configuration
+        return ResponseEntity.ok(listOf("orders-app", "billing-app"))
+    }
 
     private val systemTemplate = SystemPromptTemplate(
         """
@@ -45,7 +52,7 @@ class AskController(private val chatClientBuilder: ChatClient.Builder) {
             verify = verifySteps,
             meta = Meta(
                 retrieval = RetrievalMeta(0, 0, dt),
-                models = ModelsMeta(gen = "mistral-large-latest", embed = "mistral-embed"),
+                models = null,
                 versions = VersionsMeta(req.context?.implVersion, req.context?.coreVersion),
                 traceId = trace
             )
@@ -53,8 +60,24 @@ class AskController(private val chatClientBuilder: ChatClient.Builder) {
         return ResponseEntity.ok(resp)
     }
 
+    @GetMapping("/ask/stream", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    fun askStreamGet(
+        @RequestParam projectId: String,
+        @RequestParam question: String,
+        @RequestParam(required = false) traceId: String?
+    ): Flux<ServerSentEvent<StreamEvent>> {
+        val req = AskRequest(
+            projectId = projectId,
+            question = question,
+            context = AskContext(implVersion = "impl@dev", coreVersion = "core@dev"),
+            flags = AskFlags(includePatches = true, includeVerifySteps = true),
+            traceId = traceId
+        )
+        return askStreamPost(req)
+    }
+
     @PostMapping("/ask/stream", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
-    fun askStream(@RequestBody req: AskRequest): Flux<ServerSentEvent<StreamEvent>> = Flux.defer {
+    fun askStreamPost(@RequestBody req: AskRequest): Flux<ServerSentEvent<StreamEvent>> = Flux.defer {
         val trace = req.traceId ?: UUID.randomUUID().toString()
         val prompt = buildPrompt(req)
         val verifySteps = determineVerifySteps(req)
@@ -99,7 +122,7 @@ class AskController(private val chatClientBuilder: ChatClient.Builder) {
                 "latencyMs" to latency,
                 "meta" to Meta(
                     retrieval = RetrievalMeta(0, 0, latency),
-                    models = ModelsMeta(gen = "mistral-large-latest", embed = "mistral-embed"),
+                    models = null,
                     versions = VersionsMeta(req.context?.implVersion, req.context?.coreVersion),
                     traceId = trace
                 )

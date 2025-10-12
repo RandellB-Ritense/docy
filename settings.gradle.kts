@@ -1,3 +1,3 @@
 rootProject.name = "docy"
 
-include("ui-app", "agent-core", "ingest-worker")
+include("agent-core", "ingest-worker")

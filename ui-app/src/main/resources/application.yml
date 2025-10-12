@@ -1,5 +1,0 @@
-server:
-  port: 8080
-
-agentcore:
-  base-url: http://localhost:8081
