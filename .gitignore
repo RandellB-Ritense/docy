@@ -51,4 +51,4 @@ yarn-error.log*
 # === Misc ===
 /.vscode/
 /.idea_modules/
-/.env
+/agent-core/.env

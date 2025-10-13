@@ -11,8 +11,8 @@ import {
     TextField,
     Typography,
 } from '@mui/material';
+import {Project} from "../types.ts";
 
-type Project = { id: number; name: string; slug: string };
 
 
 function AdminPanel() {

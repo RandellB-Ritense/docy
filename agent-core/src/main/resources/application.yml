@@ -20,7 +20,7 @@ spring:
     locations: [classpath:/db/migration]
   ai:
     mistralai:
-      api-key: ${MISTRAL_AI_API_KEY}
+      api-key: ${MISTRAL_API_KEY}
       chat:
         options:
           model: mistral-large-latest

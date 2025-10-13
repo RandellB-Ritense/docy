@@ -14,10 +14,11 @@ import {
   CircularProgress,
 } from '@mui/material';
 import { useStreamAnswer } from '../../useStreamAnswer.ts';
+import {Project} from "../types.ts";
 
 function Home() {
-  const [projects, setProjects] = useState<string[]>([]);
-  const [selectedProject, setSelectedProject] = useState('');
+    const [projects, setProjects] = useState<Project[]>([]);
+    const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(true);
   const { streamState, startStream } = useStreamAnswer();
@@ -25,11 +26,12 @@ function Home() {
   useEffect(() => {
     fetch('/api/projects')
       .then(res => res.json())
-      .then((data: string[]) => {
-        setProjects(data);
+      .then((data: Project[]) => {
+        setProjects(data || []);
         if (data.length > 0) {
-          setSelectedProject(data[0]);
+          setSelectedProjectId(data[0].slug);
         }
+
         setLoading(false);
       })
       .catch(err => {
@@ -40,8 +42,8 @@ function Home() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (selectedProject && question.trim()) {
-      startStream(selectedProject, question);
+    if (selectedProjectId && question.trim()) {
+      startStream(selectedProjectId, question);
     }
   };
 
@@ -79,13 +81,13 @@ function Home() {
           <FormControl fullWidth sx={{ mb: 2 }}>
             <InputLabel>Project</InputLabel>
             <Select
-              value={selectedProject}
+              value={selectedProjectId}
               label="Project"
-              onChange={(e) => setSelectedProject(e.target.value)}
+              onChange={(e) => setSelectedProjectId(e.target.value)}
             >
               {projects.map((project) => (
-                <MenuItem key={project} value={project}>
-                  {project}
+                <MenuItem key={project.id} value={project.slug}>
+                  {project.name}
                 </MenuItem>
               ))}
             </Select>
@@ -105,7 +107,7 @@ function Home() {
           <Button
             type="submit"
             variant="contained"
-            disabled={!selectedProject || !question.trim() || streamState.status === 'streaming'}
+            disabled={!selectedProjectId || !question.trim() || streamState.status === 'streaming'}
           >
             Ask
           </Button>
