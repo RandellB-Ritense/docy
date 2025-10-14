@@ -13,15 +13,31 @@ import {
   Alert,
   CircularProgress,
 } from '@mui/material';
-import { useStreamAnswer } from '../../useStreamAnswer.ts';
 import {Project} from "../types.ts";
+
+interface AskResponse {
+  projectId: string;
+  plan: string[];
+  answer: string;
+  verify: string[];
+  meta: {
+    retrieval: {
+      hits: number;
+      used: number;
+      latencyMs: number;
+    };
+    traceId: string;
+  };
+}
 
 function Home() {
     const [projects, setProjects] = useState<Project[]>([]);
     const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(true);
-  const { streamState, startStream } = useStreamAnswer();
+  const [asking, setAsking] = useState(false);
+  const [response, setResponse] = useState<AskResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/projects')
@@ -40,25 +56,44 @@ function Home() {
       });
   }, []);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (selectedProjectId && question.trim()) {
-      startStream(selectedProjectId, question);
-    }
-  };
+    if (!selectedProjectId || !question.trim()) return;
 
-  const getStatusText = () => {
-    switch (streamState.status) {
-      case 'connecting':
-        return 'Connecting to agent…';
-      case 'streaming':
-        return 'Streaming answer…';
-      case 'done':
-        return streamState.meta || 'Completed.';
-      case 'error':
-        return `Error: ${streamState.errorMessage}`;
-      default:
-        return '';
+    setAsking(true);
+    setError(null);
+    setResponse(null);
+
+    try {
+      const res = await fetch('/api/ask', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          projectId: selectedProjectId,
+          question: question,
+          context: {
+            implVersion: 'impl@dev',
+            coreVersion: 'core@dev',
+          },
+          flags: {
+            includePatches: true,
+            includeVerifySteps: true,
+          },
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to get answer');
+      }
+
+      const data: AskResponse = await res.json();
+      setResponse(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setAsking(false);
     }
   };
 
@@ -107,49 +142,57 @@ function Home() {
           <Button
             type="submit"
             variant="contained"
-            disabled={!selectedProjectId || !question.trim() || streamState.status === 'streaming'}
+            disabled={!selectedProjectId || !question.trim() || asking}
           >
-            Ask
+            {asking ? 'Asking...' : 'Ask'}
           </Button>
         </form>
       </Paper>
 
-      {streamState.status !== 'idle' && (
+      {asking && (
+        <Paper sx={{ p: 3, textAlign: 'center' }}>
+          <CircularProgress />
+          <Typography variant="body2" color="primary" sx={{ mt: 2 }}>
+            Getting answer...
+          </Typography>
+        </Paper>
+      )}
+
+      {error && (
+        <Paper sx={{ p: 3 }}>
+          <Alert severity="error">Error: {error}</Alert>
+        </Paper>
+      )}
+
+      {response && (
         <Paper sx={{ p: 3 }}>
           <Typography variant="body2" color="text.secondary" gutterBottom>
-            <strong>Project:</strong> {streamState.projectId}
+            <strong>Project:</strong> {selectedProjectId}
           </Typography>
           <Typography variant="body2" color="text.secondary" gutterBottom>
-            <strong>Question:</strong> {streamState.question}
+            <strong>Question:</strong> {question}
           </Typography>
 
           <Box sx={{ mt: 2, mb: 2 }}>
-            {streamState.status === 'error' ? (
-              <Alert severity="error">{getStatusText()}</Alert>
-            ) : (
-              <Typography
-                variant="body2"
-                color={streamState.status === 'done' ? 'text.secondary' : 'primary'}
-              >
-                {getStatusText()}
-              </Typography>
-            )}
+            <Typography variant="body2" color="text.secondary">
+              Completed in {response.meta.retrieval.latencyMs}ms · Trace: {response.meta.traceId}
+            </Typography>
           </Box>
 
-          {streamState.plan.length > 0 && (
+          {response.plan.length > 0 && (
             <Box sx={{ mb: 3 }}>
               <Typography variant="h6" gutterBottom>
                 Plan
               </Typography>
               <ul>
-                {streamState.plan.map((item, idx) => (
+                {response.plan.map((item, idx) => (
                   <li key={idx}>{item}</li>
                 ))}
               </ul>
             </Box>
           )}
 
-          {streamState.answer && (
+          {response.answer && (
             <Box sx={{ mb: 3 }}>
               <Typography variant="h6" gutterBottom>
                 Answer
@@ -163,18 +206,18 @@ function Home() {
                   fontFamily: 'monospace',
                 }}
               >
-                <code>{streamState.answer}</code>
+                <code>{response.answer}</code>
               </Paper>
             </Box>
           )}
 
-          {streamState.verify.length > 0 && (
+          {response.verify.length > 0 && (
             <Box sx={{ mb: 3 }}>
               <Typography variant="h6" gutterBottom>
                 Verify
               </Typography>
               <ul>
-                {streamState.verify.map((item, idx) => (
+                {response.verify.map((item, idx) => (
                   <li key={idx}>{item}</li>
                 ))}
               </ul>
